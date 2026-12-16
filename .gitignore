@@ -1,0 +1,10 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+workspace/
+
+# Nexus persistent checkpoint database
+data/*.sqlite
+data/*.sqlite3
+data/*.db
