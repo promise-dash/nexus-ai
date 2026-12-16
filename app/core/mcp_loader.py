@@ -1,9 +1,16 @@
 from pathlib import Path
 from langchain.mcp import MCPAdapter
 
+
+from pathlib import Path
+from langchain.mcp import MCPAdapter
+
+
 async def load_mcp_tools():
     server_path = (
-        Path("app/mcp_servers/demo_server.py").resolve()
+        Path(__file__).resolve().parents[1]
+        / "mcp_servers"
+        / "demo_server.py"
     )
 
     adapter = MCPAdapter(server_path)
@@ -18,3 +25,4 @@ async def load_mcp_tools():
         print(f"- {tool.name}")
 
     return adapter, tools
+

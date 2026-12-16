@@ -55,6 +55,11 @@ from app.core.memory_manager import (
 
 from app.core.memory_store import initialize_memory_db
 
+from dotenv import load_dotenv
+from app.core.config import validate_config
+
+load_dotenv()
+
 # ============================================================
 # 1. LLM INITIALIZATION
 # ============================================================
@@ -792,6 +797,8 @@ async def run(graph):
 
 async def main():
 
+    validate_config()
+
     adapter, mcp_tools = await load_mcp_tools()
 
     try:
@@ -863,5 +870,9 @@ async def main():
 # 11. PYTHON ENTRY POINT
 # ============================================================
 
-if __name__ == "__main__":
+def cli():
     asyncio.run(main())
+
+
+if __name__ == "__main__":
+    cli()

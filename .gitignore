@@ -1,10 +1,17 @@
 .env
+.env.*
+!.env.example
+
 .venv/
 __pycache__/
 *.pyc
-workspace/
+*.egg-info/
+build/
+dist/
 
-# Nexus persistent checkpoint database
+workspace/
 data/*.sqlite
 data/*.sqlite3
 data/*.db
+
+evaluation_reports/

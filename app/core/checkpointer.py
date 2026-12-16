@@ -3,6 +3,7 @@ import os
 
 from pathlib import Path
 from contextlib import asynccontextmanager
+from app.core.paths import get_data_path
 
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
@@ -11,11 +12,10 @@ from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 # Persistent local checkpoint database
-DB_PATH = Path(
-    os.getenv(
-        "NEXUS_CHECKPOINT_DB",
-        str(PROJECT_ROOT / "data" / "nexus_checkpoints.sqlite"),
-    )
+
+DB_PATH = get_data_path(
+    "NEXUS_CHECKPOINT_DB",
+    "nexus_checkpoints.sqlite",
 )
 
 
