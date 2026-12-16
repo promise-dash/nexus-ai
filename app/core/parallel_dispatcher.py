@@ -148,7 +148,12 @@ def aggregate_parallel_results(state):
 
         if result:
             updated["status"] = result["status"]
-            updated["result"] = result["findings"]
+            updated["result"] = result.get("findings", "")
+
+            if result.get("error"):
+                updated["result"] += (
+                    f"\nWorker error: {result['error']}"
+                )
 
         updated_steps.append(updated)
 

@@ -131,64 +131,91 @@ the user could perform the action.
 # 3. GENERAL AGENT
 # ============================================================
 
+
 def agent(state: NexusState, llm_with_tools):
 
     plan = state.get("plan")
     current_step_index = state.get("current_step", 0)
 
     current_step_context = ""
+    is_synthesis_step = False
 
     if plan and current_step_index < len(plan["steps"]):
 
         step = plan["steps"][current_step_index]
 
         previous_failure = step.get("result", "")
+        dependencies = set(step.get("depends_on", []))
+
+        # Collect findings from completed prerequisite steps.
+        dependency_results = [
+            result
+            for result in state.get("task_results", [])
+            if result.get("step_id") in dependencies
+        ]
+
+        is_synthesis_step = (
+            step.get("specialist") == "general"
+            and bool(dependencies)
+        )
 
         current_step_context = f"""
-            CURRENT ENGINEERING OBJECTIVE:
-            {plan["objective"]}
+CURRENT ENGINEERING OBJECTIVE:
+{plan["objective"]}
 
-            EXECUTION PLAN:
-            {plan["steps"]}
+CURRENT STEP:
+{step["description"]}
 
-            CURRENT STEP:
-            {step["description"]}
+EXECUTION PLAN:
+{plan["steps"]}
 
-            Follow this plan systematically.
-            Complete steps in order.
-            Inspect the workspace before making assumptions.
-            Use available tools to perform actual work.
-            Verify modifications whenever possible.
-            Do not claim a step is complete without evidence.
+PREVIOUS ATTEMPT / RECOVERY CONTEXT:
+{previous_failure}
 
-            PREVIOUS ATTEMPT / RECOVERY CONTEXT:
-            {previous_failure}
+DEPENDENCY FINDINGS:
+{dependency_results}
 
-            If a recovery approach was provided, follow that approach.
-            Do not repeat the failed operation blindly.
-        """
+ACCUMULATED SPECIALIST CONTEXT:
+{state.get("specialist_context", "No previous findings.")}
 
-        memories = state.get("retrieved_memories", [])
+RELEVANT HISTORICAL MEMORY:
+{format_memory_context(state.get("retrieved_memories", []))}
+"""
 
-        memory_context = format_memory_context(memories)
+        if is_synthesis_step:
+            current_step_context += """
+IMPORTANT: THIS IS A SYNTHESIS STEP.
 
-        current_step_context += f"""
+All prerequisite investigations have already been performed.
 
-            RELEVANT HISTORICAL ENGINEERING MEMORY:
+Use the supplied dependency findings and accumulated specialist
+context to complete this step.
 
-            {memory_context}
+Do not invoke Docker, Kubernetes, MCP or terminal tools.
+Do not repeat investigations.
+Do not invent missing evidence.
 
-            Memory is historical context, not guaranteed current state.
-            Verify dynamic information before relying on it.
-        """
+Produce a clear summary of the findings and explicitly
+mention any unavailable information.
+"""
+        else:
+            current_step_context += """
+Follow the execution plan systematically.
+Use available tools to perform the investigation.
+Do not claim completion without evidence.
+"""
 
     system_message = SystemMessage(
         content=SYSTEM_PROMPT + current_step_context
     )
 
-    response = llm_with_tools.invoke(
-        [system_message] + state["messages"]
-    )
+    messages = [system_message] + state["messages"]
+
+    # Synthesis does not need additional tool access.
+    if is_synthesis_step:
+        response = llm.invoke(messages)
+    else:
+        response = llm_with_tools.invoke(messages)
 
     return {
         "messages": [response]

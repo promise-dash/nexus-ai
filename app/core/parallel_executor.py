@@ -4,7 +4,6 @@ from app.core.memory_manager import format_memory_context
 
 
 async def execute_parallel_worker(state, specialists):
-
     step = state["step"]
     selected = step["specialist"]
 
@@ -16,9 +15,8 @@ async def execute_parallel_worker(state, specialists):
                 "step_id": step["id"],
                 "specialist": selected,
                 "status": "failed",
-                "findings": (
-                    f"Specialist '{selected}' is not registered."
-                ),
+                "findings": f"Specialist '{selected}' is not registered.",
+                "tool_evidence": [],
             }]
         }
 
@@ -32,23 +30,23 @@ async def execute_parallel_worker(state, specialists):
     )
 
     task = f"""
-    READ-ONLY INVESTIGATION.
+READ-ONLY INVESTIGATION.
 
-    Do not perform mutations, deployments, scaling,
-    file modifications or other write operations.
+Do not perform mutations, deployments, scaling,
+file modifications or other write operations.
 
-    RELEVANT HISTORICAL MEMORY:
-    {memory_context}
+RELEVANT HISTORICAL MEMORY:
+{memory_context}
 
-    Historical memory may be outdated.
-    Verify current operational state using tools.
+Historical memory may be outdated.
+Verify current operational state using tools.
 
-    Task:
-    {step['description']}
+Task:
+{step['description']}
 
-    Investigate using available tools.
-    Return evidence and findings.
-    """
+Investigate using available tools.
+Return clear findings supported by tool evidence.
+"""
 
     try:
         result = await specialist.ainvoke({
@@ -62,7 +60,6 @@ async def execute_parallel_worker(state, specialists):
         tool_evidence = []
 
         for message in messages:
-
             content = getattr(message, "content", "")
 
             if getattr(message, "tool_calls", None):
@@ -83,20 +80,20 @@ async def execute_parallel_worker(state, specialists):
             if content:
                 findings.append(str(content))
 
-            findings = "\n".join(findings)
+        findings = "\n".join(findings).strip()
 
-        if not isinstance(findings, str):
-            findings = str(findings)
+        # Fallback for specialists that return structured findings.
+        if not findings:
+            findings = str(
+                result.get("findings")
+                or result.get("specialist_result")
+                or ""
+            ).strip()
 
-        worker_result = {
-            "step_id": step["id"],
-            "specialist": selected,
-            "task": step["description"],
-            "status": "completed",
-            "findings": findings,
-        }
-
-    except Exception as exc:
+        if not findings:
+            raise RuntimeError(
+                "Specialist returned no findings."
+            )
 
         worker_result = {
             "step_id": step["id"],
@@ -107,8 +104,24 @@ async def execute_parallel_worker(state, specialists):
             "tool_evidence": tool_evidence,
         }
 
+    except Exception as exc:
+        worker_result = {
+            "step_id": step["id"],
+            "specialist": selected,
+            "task": step["description"],
+            "status": "failed",
+            "findings": "",
+            "tool_evidence": [],
+            "error": str(exc),
+        }
+
+        print(
+            f"\n[NEXUS PARALLEL] Step {step['id']} failed: {exc}"
+        )
+
     print(
-        f"\n[NEXUS PARALLEL] Finished step {step['id']}"
+        f"\n[NEXUS PARALLEL] Finished step {step['id']} "
+        f"with status: {worker_result['status']}"
     )
 
     return {
